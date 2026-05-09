@@ -1,0 +1,252 @@
+{
+  "name": "AI Resume Analyzer",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        0
+      ],
+      "id": "20258564-11a0-4140-8d72-0f159eca7e8f",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Upload_Resume",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        384,
+        0
+      ],
+      "id": "d158eca4-2f51-435a-85e3-8ff8fc401f84",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "formTitle": "AI Resume Analyzer",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Upload Resume",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        176,
+        0
+      ],
+      "id": "2f7ef325-c1e2-4338-b82c-081cada3221b",
+      "name": "On form submission",
+      "webhookId": "28998ed5-b899-4f3e-817e-352b3e9d4601"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_GROQ_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={\n  \"model\": \"llama-3.1-8b-instant\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are an expert ATS resume analyzer.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"={{ 'Analyze this resume professionally. Return: 1. ATS score out of 100, 2. Strengths, 3. Weaknesses, 4. Missing skills, 5. Suggested improvements, 6. Best suited job roles. Resume: ' + $json.text.replace(/\\n/g, ' ').replace(/\\\"/g, '\\\\\"') }}\"\n    }\n  ],\n  \"temperature\": 0.7\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        592,
+        0
+      ],
+      "id": "ae7458fb-c68b-49e8-918f-2b87d1a862a6",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.choices[0].message.content;\n\nreturn [{\n  json: {\n    analysis: raw\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "289b2f59-44cc-4025-bc70-9039723a1548",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const analysis = $input.first().json.analysis;\n\nconst formatted = analysis\n  .replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>')\n  .replace(/\\n\\n/g, '</p><p>')\n  .replace(/\\n/g, '<br/>');\n\nconst html = `<!DOCTYPE html><html><head><style>body{font-family:Arial,sans-serif;padding:40px;color:#1a1a1a;}h1{color:#2c3e50;border-bottom:2px solid #2c3e50;padding-bottom:10px;}p{line-height:1.8;font-size:14px;}strong{color:#2c3e50;}</style></head><body><div><h1>ATS Resume Analysis Report</h1><p>${formatted}</p></div></body></html>`;\n\nconst binaryData = await this.helpers.prepareBinaryData(\n  Buffer.from(html, 'utf8'),\n  'index.html',\n  'text/html'\n);\n\nreturn [{\n  json: {},\n  binary: { data: binaryData }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        0
+      ],
+      "id": "6bc5156c-efae-4ec9-ac4a-a28656f6d609",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/forms/chromium/convert/html",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "files",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1216,
+        0
+      ],
+      "id": "728d4960-3458-455c-b51c-bac538464da1",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "fromEmail": "685sayan@gmail.com",
+        "toEmail": "685sayan@gmail.com",
+        "subject": "Your ATS Resume Analysis Report",
+        "html": "<p>Hi Sayan,</p>\n<p>Please find your ATS Resume Analysis Report attached.</p>\n<p>Regards,<br/>Resume Analyzer</p>",
+        "options": {
+          "attachments": "data"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1424,
+        0
+      ],
+      "id": "f214c8e8-c9db-47ef-af92-cb890d4bc53a",
+      "name": "Send an Email",
+      "webhookId": "e99aea8c-6f30-4a48-ab48-82808bcf8300",
+      "credentials": {
+        "smtp": {
+          "id": "mR0hilWNYBQCayfP",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        []
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "7df10a80-5067-4d56-a248-58126a2e2a79",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5c543fcf15e97f71b21415dfa53c9291b4c6b9fbd9453f020fa71835292117c8"
+  },
+  "id": "keM69HeqVU7Fe6PG",
+  "tags": []
+}
